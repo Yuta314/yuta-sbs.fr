@@ -126,14 +126,18 @@ function logout(){me=null;show('auth')}
 function exportDB(){const b=new Blob([JSON.stringify(DB)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='yuta-sbs-sauvegarde.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);toast('Sauvegarde téléchargée')}
 function importDB(ev){const f=ev.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!d||typeof d.u!=='object'||!Array.isArray(d.admins))throw 0;DB=d;save();me=null;show('auth');toast('Sauvegarde restaurée, reconnecte-toi')}catch(e){toast('Fichier de sauvegarde invalide')}};r.readAsText(f);ev.target.value=''}
 function upd(){if(!me)return;const u=DB.u[me];$('ab').style.display=isAdm()?'block':'none';$('mu').innerHTML=esc(u.n)+' · 🪙 '+u.coins+(isAdm()?' · <b style="color:#ffd23f">ADMIN (F4)</b>':'')}
-function tier(p){return p>=4000?'Légende':p>=2000?'Diamant':p>=1000?'Or':p>=500?'Argent':'Bronze'}
+const TIERS=[['Bronze',0,'#b07a4a'],['Argent',200,'#c0c8d8'],['Or',500,'#ffd23f'],['Platine',1000,'#7fe0ff'],['Diamant',1500,'#8ab4ff'],['Légende',2500,'#ff5ec8']];
+function tierOf(rp){let t=TIERS[0];for(const x of TIERS)if(rp>=x[1])t=x;return t}
+function tier(p){return tierOf(p)[0]}
+function rankDelta(score){return Math.max(-30,Math.min(45,Math.round((score-400)/40)))}
+function rankCard(u){const rp=u.rp||0,t=tierOf(rp),i=TIERS.indexOf(t),nx=TIERS[i+1],lo=t[1],hi=nx?nx[1]:lo+1000,pct=Math.min(100,Math.round((rp-lo)/(hi-lo)*100));return '<div style="border:2px solid '+t[2]+';border-radius:10px;padding:10px;margin:8px 0"><b style="color:'+t[2]+';font-size:20px">'+t[0]+'</b> · '+rp+' RP<div style="height:10px;background:#222;border-radius:5px;margin:6px 0"><div style="height:100%;width:'+pct+'%;background:'+t[2]+';border-radius:5px"></div></div><small>'+(nx?'Encore '+(hi-rp)+' RP pour '+nx[0]:'Rang maximum')+' · Meilleur score : '+(u.rbest||0)+' · Parties classées : '+(u.rg||0)+'</small></div>'}
 function menu(){
  st='menu';show('menu');upd();showAnn();const u=DB.u[me];
  const t=DB.t.find(x=>x.id==DB.ct);
  $('tinfo').innerHTML=t?'<label><input type="checkbox" id="tj" checked>Jouer le tournoi « '+esc(t.n)+' »</label>':'<small>Aucun tournoi en cours</small>';
- const rk=$('gm')&&$('gm').value=='ranked';const src=rk?Object.fromEntries(Object.entries(DB.u).map(([k,v])=>[k,v.rbest||0])):t?t.s:Object.fromEntries(Object.entries(DB.u).map(([k,v])=>[k,v.best]));
+ const rk=$('gm')&&$('gm').value=='ranked';const src=rk?Object.fromEntries(Object.entries(DB.u).map(([k,v])=>[k,v.rp||0])):t?t.s:Object.fromEntries(Object.entries(DB.u).map(([k,v])=>[k,v.best]));
  const rows=Object.entries(src).sort((a,b)=>b[1]-a[1]).slice(0,10);
- $('lb').innerHTML=(rk?'<p>Ton rang : <b>'+tier(u.rbest||0)+'</b> ('+(u.rbest||0)+' pts)</p>':'')+(DB.msg?'<div style="background:#2b1f4d;padding:8px;border-radius:4px;margin:8px 0">📢 <b>'+esc(DB.msg.a)+'</b> : '+esc(DB.msg.m)+'</div>':'')+'<h2>🏆 '+(rk?'Classement':t?esc(t.n):'Meilleurs scores')+'</h2>'+(rows.map((r,i)=>'<div class="it"><span>'+(i+1)+'. '+esc(DB.u[r[0]]?DB.u[r[0]].n:r[0])+'</span><b>'+r[1]+'</b></div>').join('')||'<small>Personne pour l\'instant. Sois le premier.</small>');
+ $('lb').innerHTML=(rk?rankCard(u):'')+(DB.msg?'<div style="background:#2b1f4d;padding:8px;border-radius:4px;margin:8px 0">📢 <b>'+esc(DB.msg.a)+'</b> : '+esc(DB.msg.m)+'</div>':'')+'<h2>🏆 '+(rk?'Classement':t?esc(t.n):'Meilleurs scores')+'</h2>'+(rows.map((r,i)=>'<div class="it"><span>'+(i+1)+'. '+esc(DB.u[r[0]]?DB.u[r[0]].n:r[0])+'</span><b>'+r[1]+'</b></div>').join('')||'<small>Personne pour l\'instant. Sois le premier.</small>');
 }
 
 /* ---------- Boutique ---------- */
@@ -147,10 +151,16 @@ const SKINS={
  ninja:{n:'Ninja',p:0,body:0x1a1a1f,leg:0x2a2a33,head:0x111116},
  nyxo:{n:'Nyxo',p:150,body:0x7c3aed,leg:0x1e1b4b,head:0xf5d0a9},
  yuta:{n:'Yuta',p:200,body:0xff2e97,leg:0x00e5ff,head:0xffd9b0},
- fluska:{n:'Fluska',p:250,body:0x22c55e,leg:0x14532d,head:0xf5d0a9}
+ fluska:{n:'Fluska',p:250,body:0x22c55e,leg:0x14532d,head:0xf5d0a9},
+ r_bronze:{n:'Bronze',p:0,rank:0,body:0xb07a4a,leg:0x5a3a20,head:0xf5d0a9},
+ r_argent:{n:'Argent',p:0,rank:200,body:0xc0c8d8,leg:0x5b6575,head:0xf5d0a9},
+ r_or:{n:'Or',p:0,rank:500,body:0xffd23f,leg:0x8a6a00,head:0xf5d0a9},
+ r_platine:{n:'Platine',p:0,rank:1000,body:0x7fe0ff,leg:0x2a6f80,head:0xf5d0a9},
+ r_diamant:{n:'Diamant',p:0,rank:1500,body:0x8ab4ff,leg:0x2a3f8a,head:0xf5d0a9},
+ r_legende:{n:'Légende',p:0,rank:2500,body:0xff5ec8,leg:0x7a1f5a,head:0xf5d0a9}
 };
 function applySkin(){const s=SKINS[(me&&DB.u[me]&&DB.u[me].skin)||'classic']||SKINS.classic;body.material.color.setHex(s.body);head.material.color.setHex(s.head);legs.forEach(l=>l.material.color.setHex(s.leg))}
-function skinsHTML(){const u=DB.u[me];return '<h2>Skins</h2>'+Object.entries(SKINS).map(([id,s])=>{const own=s.p==0||(u.skins||[]).includes(id);return '<div class="it"><span style="color:#'+s.body.toString(16).padStart(6,'0')+';font-size:22px">■</span><span style="flex:1">'+s.n+(s.p?'':' <small>gratuit</small>')+'</span>'+(own?'<button class="b" onclick="equipS(\''+id+'\')">'+(u.skin==id?'Équipé ✓':'Équiper')+'</button>':'<button onclick="buyS(\''+id+'\')">'+s.p+' 🪙</button>')+'</div>'}).join('')}
+function skinsHTML(){const u=DB.u[me];return '<h2>Skins</h2>'+Object.entries(SKINS).map(([id,s])=>{const own=s.rank!=null?(u.rp||0)>=s.rank:(s.p==0||(u.skins||[]).includes(id));return '<div class="it"><span style="color:#'+s.body.toString(16).padStart(6,'0')+';font-size:22px">■</span><span style="flex:1">'+s.n+(s.rank!=null?' <small>rang</small>':(s.p?'':' <small>gratuit</small>'))+'</span>'+(own?'<button class="b" onclick="equipS(\''+id+'\')">'+(u.skin==id?'Équipé ✓':'Équiper')+'</button>':(s.rank!=null?'<small>🔒 '+s.rank+' RP</small>':'<button onclick="buyS(\''+id+'\')">'+s.p+' 🪙</button>'))+'</div>'}).join('')}
 function buyS(id){const u=DB.u[me],s=SKINS[id];if(u.coins<s.p)return toast('Pas assez de pièces');u.coins-=s.p;u.skins=(u.skins||[]).concat(id);u.skin=id;save();applySkin();shop()}
 function equipS(id){DB.u[me].skin=id;save();applySkin();shop()}
 function buy(id){const u=DB.u[me],c=CAPES[id];if(u.coins<c.p)return toast('Pas assez de pièces');u.coins-=c.p;u.capes.push(id);u.cape=id;save();setCape();shop()}
@@ -325,8 +335,8 @@ function play(){showAnn();
  document.querySelectorAll('.ov').forEach(o=>o.classList.remove('on'));$('hud').style.display='flex';st='play';try{au_().resume()}catch(e){}
 }
 function end(why){clearInterval(spamI);
- st='end';$('hud').style.display='none';cdShow(false);$('pb').style.display='none';const u=DB.u[me],s=Math.floor(dist)+cr*10;u.coins+=cr;let m='';
- if(MODE=='ranked'){u.rbest=u.rbest||0;if(s>u.rbest){u.rbest=s;m='🏅 Nouveau record classé !<br>'}}else if(s>u.best){u.best=s;m='🔥 Nouveau record !<br>'}
+ st='end';$('hud').style.display='none';cdShow(false);$('pb').style.display='none';const u=DB.u[me],s=Math.floor(dist)+cr*10;u.coins+=MODE=='ranked'?cr*2:cr;let m='';
+ if(MODE=='ranked'){u.rbest=u.rbest||0;u.rp=u.rp||0;u.rg=(u.rg||0)+1;const before=tierOf(u.rp)[0],d=rankDelta(s);u.rp=Math.max(0,u.rp+d);if(s>u.rbest){u.rbest=s;m+='🏅 Nouveau record classé !<br>'}m+='Classement : <b>'+(d>=0?'+':'')+d+' RP</b> ('+u.rp+' RP)<br>';if(tierOf(u.rp)[0]!=before)m+='🎉 Promu '+tierOf(u.rp)[0]+' !<br>';if(MODE=='ranked')m+='Pièces classées x2<br>'}else if(s>u.best){u.best=s;m='🔥 Nouveau record !<br>'}
  const t=DB.t.find(x=>x.id==DB.ct);if(tour&&t){t.s[me]=Math.max(t.s[me]||0,s);m+='Score envoyé au tournoi.'}
  save();$('er').innerHTML=(why?'<b style="color:#ff2e97">'+why+'</b><br>':'')+'Temps <b>'+T.toFixed(2)+' s</b><br>Score <b>'+s+'</b><br>'+Math.floor(dist)+' m · +'+cr+' 🪙<br>'+m;show('end');
 }
